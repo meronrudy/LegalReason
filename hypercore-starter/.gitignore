@@ -1,0 +1,9 @@
+/target
+**/__pycache__
+*.pyc
+.python-version
+.venv
+dist
+build
+*.egg-info
+.DS_Store

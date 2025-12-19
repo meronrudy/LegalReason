@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hypercore-starter/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Fmt check
+        working-directory: hypercore-starter
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        working-directory: hypercore-starter
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        working-directory: hypercore-starter
+        run: cargo test --workspace
+
+  python-ffi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hypercore-starter/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/python/**/pyproject.toml') }}
+      - name: Install maturin
+        run: pip install 'maturin>=1.6,<2.0'
+      - name: Build and develop-install extension + SDK
+        working-directory: hypercore-starter
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -V
+          pip -V
+          maturin develop -m python/hypercore/pyproject.toml
+      - name: Import check and run example
+        working-directory: hypercore-starter
+        run: |
+          source .venv/bin/activate
+          python -c "import hypercore, hypercore_sdk; print('ok', hypercore.__version__)"
+          python examples/orchestrated_reasoning.py
+
+  python-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            hypercore-starter/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/python/**/pyproject.toml') }}
+      - name: Install maturin
+        run: pip install 'maturin>=1.6,<2.0'
+      - name: Build wheel
+        working-directory: hypercore-starter
+        run: |
+          maturin build -m crates/engine_ffi/Cargo.toml --release
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-wheels
+          path: hypercore-starter/target/wheels/*.whl
+          retention-days: 7
+      - name: Test wheel installation
+        working-directory: hypercore-starter
+        run: |
+          python -m venv .venv-wheel-test
+          source .venv-wheel-test/bin/activate
+          pip install target/wheels/*.whl
+          python -c "import hypercore, hypercore_sdk; print('wheel test ok', hypercore.__version__)"

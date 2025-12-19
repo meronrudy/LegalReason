@@ -1,0 +1,22 @@
+[package]
+name = "engine_ffi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "hypercore"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.21", features = ["extension-module", "abi3-py39"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+
+engine_core = { path = "../engine_core" }
+settlement_core = { path = "../settlement_core" }
+
+[build-dependencies]
+pyo3-build-config = "0.21"

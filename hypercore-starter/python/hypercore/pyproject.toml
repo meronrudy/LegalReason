@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.6,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "hypercore"
+version = "0.1.0"
+requires-python = ">=3.9"
+description = "Rust core hypergraph engine with metering + settlement (starter)"
+readme = "README.md"
+authors = [{name="Your Org"}]
+license = {text="Proprietary"}
+
+[tool.maturin]
+module-name = "hypercore"
+manifest-path = "../../crates/engine_ffi/Cargo.toml"
+bindings = "pyo3"
+python-packages = ["hypercore_sdk"]
